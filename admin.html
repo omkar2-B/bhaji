@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Farm2Home</title>
+    <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #1b5e20;
+            --bg-admin: #f4f7f6;
+            --white: #ffffff;
+            --text: #333;
+            --radius: 12px;
+        }
+        body { font-family: 'Mukta', sans-serif; background: var(--bg-admin); margin: 0; color: var(--text); }
+        .sidebar { width: 250px; height: 100vh; background: var(--primary); color: white; position: fixed; padding: 20px; transition: 0.3s; z-index: 2000; }
+        .main { margin-left: 290px; padding: 40px; transition: 0.3s; }
+        .menu-btn { display: none; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--primary); position: fixed; top: 15px; left: 15px; z-index: 2001; }
+        @media (max-width: 768px) {
+            .sidebar { left: -300px; }
+            .sidebar.open { left: 0; box-shadow: 2px 0 10px rgba(0,0,0,0.5); }
+            .main { margin-left: 0; padding: 20px; padding-top: 60px; }
+            .menu-btn { display: block; }
+        }
+        .card { background: white; padding: 25px; border-radius: var(--radius); box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 30px; overflow-x: auto; }
+        .btn { padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; transition: 0.3s; }
+        .btn-add { background: var(--primary); color: white; }
+        .table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .table th, .table td { text-align: left; padding: 15px; border-bottom: 1px solid #eee; }
+        .login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--primary); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .login-box { background: white; padding: 40px; border-radius: var(--radius); text-align: center; width: 300px; }
+        input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+        .modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); align-items:center; justify-content:center; }
+        .modal-content { background:white; padding:30px; border-radius:var(--radius); width:400px; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen" class="login-overlay">
+        <div class="login-box">
+            <h2 style="color:var(--primary)">Admin Login</h2>
+            <input type="password" id="admin-pass" placeholder="Password">
+            <button class="btn btn-add" style="width:100%" onclick="checkLogin()">Login</button>
+            <p id="login-err" style="color:red; font-size:0.8rem; margin-top:10px; display:none;">Incorrect Password!</p>
+        </div>
+    </div>
+
+    <div id="admin-panel" style="display:none;">
+        <button class="menu-btn" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+        <div class="sidebar">
+            <h2 style="margin-bottom:40px;">Farm2Home Dashboard</h2>
+            <div onclick="showSection('dashboard')" style="cursor:pointer; margin-bottom:20px;" id="nav-dashboard"><i class="fas fa-chart-line"></i> Dashboard</div>
+            <div onclick="showSection('products')" style="cursor:pointer; margin-bottom:20px; opacity:0.7;" id="nav-products"><i class="fas fa-box"></i> Products</div>
+            <div onclick="showSection('orders')" style="cursor:pointer; margin-bottom:20px; opacity:0.7;" id="nav-orders"><i class="fas fa-shopping-cart"></i> Orders</div>
+            <div onclick="showSection('banners')" style="cursor:pointer; margin-bottom:20px; opacity:0.7;" id="nav-banners"><i class="fas fa-images"></i> Banners</div>
+            <div onclick="showSection('settings')" style="cursor:pointer; margin-bottom:20px; opacity:0.7;" id="nav-settings"><i class="fas fa-cog"></i> Settings</div>
+            <div style="margin-top:auto; cursor:pointer; opacity:0.7;" onclick="location.reload()"><i class="fas fa-sign-out-alt"></i> Logout</div>
+        </div>
+
+        <div class="main">
+            <!-- Dashboard Section -->
+            <div id="section-dashboard">
+                <div class="flex justify-between align-center" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px;">
+                    <h1>Dashboard</h1>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px;">
+                    <div class="card" style="margin-bottom:0; text-align:center;">
+                        <i class="fas fa-box fa-2x" style="color:var(--primary); margin-bottom:10px;"></i>
+                        <h3 id="stat-products" style="font-size:1.8rem; margin:10px 0;">0</h3>
+                        <p style="color:#666; margin:0; font-weight:600;">Total Products</p>
+                    </div>
+                    <div class="card" style="margin-bottom:0; text-align:center;">
+                        <i class="fas fa-shopping-cart fa-2x" style="color:#2196f3; margin-bottom:10px;"></i>
+                        <h3 id="stat-orders" style="font-size:1.8rem; margin:10px 0;">0</h3>
+                        <p style="color:#666; margin:0; font-weight:600;">Total Orders</p>
+                    </div>
+                    <div class="card" style="margin-bottom:0; text-align:center;">
+                        <i class="fas fa-users fa-2x" style="color:#ff9800; margin-bottom:10px;"></i>
+                        <h3 id="stat-customers" style="font-size:1.8rem; margin:10px 0;">0</h3>
+                        <p style="color:#666; margin:0; font-weight:600;">Total Customers</p>
+                    </div>
+                    <div class="card" style="margin-bottom:0; text-align:center;">
+                        <i class="fas fa-calendar-day fa-2x" style="color:#9c27b0; margin-bottom:10px;"></i>
+                        <h3 id="stat-today" style="font-size:1.8rem; margin:10px 0;">0</h3>
+                        <p style="color:#666; margin:0; font-weight:600;">Today's Orders</p>
+                    </div>
+                </div>
+                
+                <div id="low-stock-alert" class="card" style="background:#fff3e0; border:1px solid #ff9800; display:none;">
+                    <h3 style="color:#e65100; margin-top:0;"><i class="fas fa-exclamation-triangle"></i> Stock Running Low</h3>
+                    <ul id="low-stock-list" style="margin:0; padding-left:20px; color:#e65100; font-weight:600;"></ul>
+                </div>
+            </div>
+
+            <!-- Products Section -->
+            <div id="section-products" style="display:none;">
+                <div class="flex justify-between align-center" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                    <h1>Product Management</h1>
+                    <button class="btn btn-add" onclick="showModal()">+ Add New Product</button>
+                </div>
+                <div style="margin-bottom:20px;">
+                    <input type="text" id="search-products" placeholder="Search products by name..." oninput="renderProducts()" style="max-width:300px; margin-bottom:0;">
+                </div>
+                <div class="card">
+                    <table class="table" id="product-table">
+                        <thead>
+                            <tr>
+                                <th>Image</th>
+                                <th>Name</th>
+                                <th>Category</th>
+                                <th>Price</th>
+                                <th>Stock</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Orders Section -->
+            <div id="section-orders" style="display:none;">
+                <div class="flex justify-between align-center" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                    <h1>Sales & Orders</h1>
+                    <button class="btn btn-add" onclick="showOrderModal()">+ Record New Order</button>
+                </div>
+                <div style="display:flex; gap:15px; margin-bottom:20px; flex-wrap:wrap;">
+                    <input type="text" id="search-orders" placeholder="Search by customer name or order ID..." oninput="renderOrders()" style="flex:1; min-width:250px; max-width:400px; margin-bottom:0;">
+                    <select id="filter-orders" onchange="renderOrders()" style="padding:12px; border-radius:8px; border:1px solid #ddd; outline:none;">
+                        <option value="All">All Statuses</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Confirmed">Confirmed</option>
+                        <option value="Delivered">Delivered</option>
+                        <option value="Cancelled">Cancelled</option>
+                    </select>
+                </div>
+                <div class="card">
+                    <table class="table" id="order-table">
+                        <thead>
+                            <tr>
+                                <th>ID & Date</th>
+                                <th>Customer</th>
+                                <th>Location</th>
+                                <th>Items</th>
+                                <th>Total</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                
+                <!-- Firebase Setup Help -->
+                <div class="card" style="background:#fff9c4; border:1px solid #fbc02d;">
+                    <h3><i class="fas fa-cloud"></i> रियल-टाइम क्लाउड सिंक (Important)</h3>
+                    <p style="font-size:0.9rem; margin-top:10px;">सध्याच्या ऑर्डर्स फक्त याच ब्राउझरमध्ये दिसतील. ग्राहकांच्या फोनवरून थेट ऑर्डर्स इथे येण्यासाठी तुम्हाला <b>Firebase</b> सेटअप करावे लागेल.</p>
+                    <button class="btn btn-add" style="margin-top:15px; background:#fbc02d; color:#333;" onclick="alert('Firebase Setup: \n1. Create a Firebase project.\n2. Enable Realtime Database.\n3. Paste config in the code.\nContact me for help!')">सेटअप कसे करायचे?</button>
+                </div>
+            </div>
+
+            <!-- Banners Section -->
+            <div id="section-banners" style="display:none;">
+                <div class="flex justify-between align-center" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                    <h1>Banner Management</h1>
+                    <button class="btn btn-add" onclick="showBannerModal()">+ Add New Banner</button>
+                </div>
+                <div class="card">
+                    <table class="table" id="banner-table">
+                        <thead>
+                            <tr>
+                                <th>Banner Image</th>
+                                <th>Title / Offer</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- Settings Section -->
+            <div id="section-settings" style="display:none;">
+                <div class="flex justify-between align-center" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px;">
+                    <h1>Site Settings</h1>
+                </div>
+                <div class="card">
+                    <label style="display:block; margin-bottom:5px; font-weight:bold;">Business Name</label>
+                    <input type="text" id="s-name" placeholder="Farm2Home">
+
+                    <label style="display:block; margin-bottom:5px; font-weight:bold;">Logo</label>
+                    <div style="display:flex; align-items:center; gap:15px; margin-bottom:15px;">
+                        <img id="s-logo-preview" src="./farm2home-logo.png" style="width:60px; height:60px; border-radius:8px; object-fit:cover; border:1px solid #ddd;">
+                        <input type="file" id="s-logo-upload" accept="image/*" onchange="encodeSettingsLogo(this)" style="margin-bottom:0; flex:1;">
+                        <input type="hidden" id="s-logo-data">
+                    </div>
+
+                    <label style="display:block; margin-bottom:5px; font-weight:bold;">WhatsApp Number</label>
+                    <input type="text" id="s-whatsapp" placeholder="816 933 4905">
+
+                    <label style="display:block; margin-bottom:5px; font-weight:bold;">Delivery Charges (₹)</label>
+                    <input type="number" id="s-delivery" placeholder="e.g. 50 (Leave blank for Free)">
+
+                    <label style="display:block; margin-bottom:5px; font-weight:bold;">Business Address</label>
+                    <textarea id="s-address" placeholder="Your full business address" style="width:100%; padding:12px; margin-bottom:15px; border:1px solid #ddd; border-radius:8px; font-family:inherit; resize:vertical;"></textarea>
+
+                    <label style="display:block; margin-bottom:5px; font-weight:bold;">Slogan</label>
+                    <input type="text" id="s-slogan" placeholder="शिवारातून थेट ताटात ...">
+                    <button class="btn btn-add" style="margin-top:15px;" onclick="saveSettings()">Save Settings</button>
+                </div>
+            </div>
+
+            <p style="color:#666; font-size:0.9rem;">*Note: Changes are saved to your browser's Local Storage for this device.</p>
+        </div>
+    </div>
+
+    <!-- Order Modal -->
+    <div id="order-modal" class="modal">
+        <div class="modal-content">
+            <h3>Record New Order</h3>
+            <input type="text" id="o-customer" placeholder="Customer Name">
+            <input type="text" id="o-items" placeholder="Items (e.g. 2kg Mango, 1 Methi)">
+            <input type="text" id="o-total" placeholder="Total Amount (₹)">
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-add" style="flex:1" onclick="saveOrder()">Save Order</button>
+                <button class="btn" style="flex:1; background:#eee;" onclick="hideOrderModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="product-modal" class="modal">
+        <div class="modal-content">
+            <h3 id="modal-title">Add Product</h3>
+            <input type="hidden" id="edit-id">
+            <input type="text" id="p-name" placeholder="Product Name (e.g. हापूस आंबा)">
+            <input type="text" id="p-price" placeholder="Price (e.g. 800)">
+            <input type="text" id="p-unit" placeholder="Unit (e.g. डझन / जुडी)">
+            <input type="number" id="p-stock" placeholder="Stock Quantity (e.g. 10)">
+            <select id="p-instock" style="width:100%; padding:12px; margin-bottom:15px; border-radius:8px; border:1px solid #ddd;">
+                <option value="true">In Stock</option>
+                <option value="false">Out of Stock</option>
+            </select>
+            <select id="p-cat" style="width:100%; padding:12px; margin-bottom:15px; border-radius:8px; border:1px solid #ddd;">
+                <option value="veg">भाजीपाला</option>
+                <option value="fruit">फळे</option>
+                <option value="dry">सुका मेवा</option>
+            </select>
+            <label style="display:block; margin-bottom:5px; font-size:0.9rem;">Product Image</label>
+            <input type="file" id="p-img-upload" accept="image/*" onchange="encodeImageFileAsURL(this)" style="margin-bottom:15px;">
+            <input type="hidden" id="p-img">
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-add" style="flex:1" onclick="saveProduct()">Save</button>
+                <button class="btn" style="flex:1; background:#eee;" onclick="hideModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- View Order Details Modal -->
+    <div id="view-order-modal" class="modal">
+        <div class="modal-content" style="width:500px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <h3 id="vo-title" style="margin:0;">Order Details</h3>
+                <button onclick="document.getElementById('view-order-modal').style.display='none'" style="border:none; background:none; font-size:1.5rem; cursor:pointer;">&times;</button>
+            </div>
+            <div id="vo-content" style="font-size:0.95rem; line-height:1.6;"></div>
+        </div>
+    </div>
+
+    <!-- Banner Modal -->
+    <div id="banner-modal" class="modal">
+        <div class="modal-content">
+            <h3 id="banner-modal-title">Add Banner</h3>
+            <input type="hidden" id="b-edit-id">
+            <input type="text" id="b-title" placeholder="Banner Title / Offer Text">
+            <label style="display:block; margin-bottom:5px; font-size:0.9rem;">Banner Image</label>
+            <input type="file" id="b-img-upload" accept="image/*" onchange="encodeBannerLogo(this)" style="margin-bottom:15px;">
+            <input type="hidden" id="b-img-data">
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-add" style="flex:1" onclick="saveBanner()">Save</button>
+                <button class="btn" style="flex:1; background:#eee;" onclick="hideBannerModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initial Data fallback
+        const defaultProducts = [
+            { id: 1, name: "मेथी भाजी", category: "veg", price: 50, unit: "जुडी", image: "https://gavathishetmal.com/assets/img_895369.webp" },
+            { id: 2, name: "चकावत भाजी", category: "veg", price: 20, unit: "जुडी", image: "https://gavathishetmal.com/assets/img_368297.webp" },
+            { id: 3, name: "हापूस आंबा", category: "fruit", price: 800, unit: "डझन", image: "https://gavathishetmal.com/assets/img_114202.webp" },
+            { id: 4, name: "काजूगर", category: "dry", price: 450, unit: "500g", image: "https://gavathishetmal.com/assets/img_458979.webp" },
+            { id: 5, name: "फणस", category: "fruit", price: 300, unit: "नग", image: "https://gavathishetmal.com/assets/img_939729.webp" }
+        ];
+
+        let products = JSON.parse(localStorage.getItem('products')) || defaultProducts;
+        let orders = JSON.parse(localStorage.getItem('orders')) || [];
+
+        function checkLogin() {
+            const pass = document.getElementById('admin-pass').value;
+            if (pass === 'omkar2102') {
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('admin-panel').style.display = 'block';
+                renderProducts();
+                renderOrders();
+                showSection('dashboard');
+            } else {
+                document.getElementById('login-err').style.display = 'block';
+            }
+        }
+
+        function showSection(id) {
+            document.getElementById('section-dashboard').style.display = id === 'dashboard' ? 'block' : 'none';
+            document.getElementById('section-products').style.display = id === 'products' ? 'block' : 'none';
+            document.getElementById('section-orders').style.display = id === 'orders' ? 'block' : 'none';
+            document.getElementById('section-banners').style.display = id === 'banners' ? 'block' : 'none';
+            document.getElementById('section-settings').style.display = id === 'settings' ? 'block' : 'none';
+            document.querySelectorAll('.sidebar div').forEach(el => el.style.opacity = '0.7');
+            if(document.getElementById('nav-' + id)) {
+                document.getElementById('nav-' + id).style.opacity = '1';
+            }
+            if (window.innerWidth <= 768) { document.querySelector('.sidebar').classList.remove('open'); }
+            if (id === 'settings') loadSettings();
+            if (id === 'dashboard') updateDashboard();
+            if (id === 'banners') renderBanners();
+        }
+
+        function updateDashboard() {
+            document.getElementById('stat-products').textContent = products.length;
+            document.getElementById('stat-orders').textContent = orders.length;
+            
+            const uniqueCustomers = new Set(orders.map(o => o.customer));
+            document.getElementById('stat-customers').textContent = uniqueCustomers.size;
+
+            const today = new Date().toLocaleDateString();
+            const todaysOrders = orders.filter(o => o.date === today);
+            document.getElementById('stat-today').textContent = todaysOrders.length;
+
+            const lowStockList = document.getElementById('low-stock-list');
+            const lowStockItems = products.filter(p => p.stock !== undefined && p.stock !== '' && Number(p.stock) <= 5);
+            if(lowStockItems.length > 0) {
+                lowStockList.innerHTML = lowStockItems.map(p => `<li>${p.name}: ${p.stock} ${p.unit} remaining</li>`).join('');
+                document.getElementById('low-stock-alert').style.display = 'block';
+            } else {
+                document.getElementById('low-stock-alert').style.display = 'none';
+            }
+        }
+
+        function toggleSidebar() {
+            document.querySelector('.sidebar').classList.toggle('open');
+        }
+
+        function renderProducts() {
+            const tbody = document.querySelector('#product-table tbody');
+            const term = document.getElementById('search-products') ? document.getElementById('search-products').value.toLowerCase() : '';
+            const filtered = products.filter(p => p.name.toLowerCase().includes(term));
+
+            tbody.innerHTML = filtered.map(p => `
+                <tr>
+                    <td><img src="${p.image}" style="width:40px; height:40px; border-radius:5px; object-fit:cover;"></td>
+                    <td>${p.name}</td>
+                    <td>${p.category}</td>
+                    <td>₹${p.price} / ${p.unit}</td>
+                    <td>${p.stock !== undefined && p.stock !== '' ? p.stock : 'N/A'}</td>
+                    <td>
+                        <button onclick="toggleInStock(${p.id})" style="border:none; padding:4px 8px; border-radius:4px; font-weight:bold; font-size:0.8rem; cursor:pointer; background:${p.inStock === false ? '#ffebee' : '#e8f5e9'}; color:${p.inStock === false ? 'red' : 'green'};">
+                            ${p.inStock === false ? 'Out of Stock' : 'In Stock'}
+                        </button>
+                    </td>
+                    <td>
+                        <button onclick="editProduct(${p.id})" style="border:none; background:none; color:blue; cursor:pointer;" title="Edit"><i class="fas fa-edit"></i></button>
+                        <button onclick="deleteProduct(${p.id})" style="border:none; background:none; color:red; cursor:pointer;" title="Delete"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+            localStorage.setItem('products', JSON.stringify(products));
+        }
+
+        function toggleInStock(id) {
+            const index = products.findIndex(x => x.id === id);
+            if (index !== -1) {
+                products[index].inStock = products[index].inStock === false ? true : false;
+                renderProducts();
+            }
+        }
+
+        function getStatusColor(status) {
+            switch(status) {
+                case 'Pending': return { bg: '#fff3e0', text: 'orange' };
+                case 'Confirmed': return { bg: '#e3f2fd', text: '#2196f3' };
+                case 'Delivered': return { bg: '#e8f5e9', text: 'green' };
+                case 'Cancelled': return { bg: '#ffebee', text: 'red' };
+                default: return { bg: '#eee', text: '#333' };
+            }
+        }
+
+        function renderOrders() {
+            const tbody = document.querySelector('#order-table tbody');
+            if (!tbody) return;
+            const term = document.getElementById('search-orders') ? document.getElementById('search-orders').value.toLowerCase() : '';
+            const filter = document.getElementById('filter-orders') ? document.getElementById('filter-orders').value : 'All';
+            
+            const filtered = orders.filter(o => {
+                const matchTerm = o.customer.toLowerCase().includes(term) || o.id.toString().includes(term);
+                const matchStatus = filter === 'All' || o.status === filter;
+                return matchTerm && matchStatus;
+            });
+
+            tbody.innerHTML = filtered.map(o => {
+                const color = getStatusColor(o.status);
+                return `
+                <tr>
+                    <td><small>${o.date}</small><br><b>#${o.id}</b></td>
+                    <td>${o.customer}</td>
+                    <td style="font-size:0.85rem; max-width:150px;">${o.location || 'N/A'}</td>
+                    <td style="font-size:0.85rem;">${o.items}</td>
+                    <td>₹${o.total}</td>
+                    <td>
+                        <select onchange="updateOrderStatus(${o.id}, this.value)" style="padding:4px; border-radius:4px; border:1px solid #ddd; background:${color.bg}; color:${color.text}; font-size:0.8rem; font-weight:bold;">
+                            <option value="Pending" ${o.status==='Pending'?'selected':''}>Pending</option>
+                            <option value="Confirmed" ${o.status==='Confirmed'?'selected':''}>Confirmed</option>
+                            <option value="Delivered" ${o.status==='Delivered'?'selected':''}>Delivered</option>
+                            <option value="Cancelled" ${o.status==='Cancelled'?'selected':''}>Cancelled</option>
+                        </select>
+                    </td>
+                    <td>
+                        <button onclick="viewOrderDetails(${o.id})" style="border:none; background:none; color:var(--primary); cursor:pointer; margin-right:8px;" title="View Details"><i class="fas fa-eye"></i></button>
+                        <button onclick="deleteOrder(${o.id})" style="border:none; background:none; color:red; cursor:pointer;" title="Delete करा"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+            `}).join('');
+            localStorage.setItem('orders', JSON.stringify(orders));
+        }
+
+        function updateOrderStatus(id, newStatus) {
+            const index = orders.findIndex(x => x.id === id);
+            if (index !== -1) {
+                orders[index].status = newStatus;
+                renderOrders();
+                if(document.getElementById('section-dashboard').style.display === 'block') updateDashboard();
+            }
+        }
+
+        function viewOrderDetails(id) {
+            const o = orders.find(x => x.id === id);
+            if(!o) return;
+            document.getElementById('vo-title').textContent = `Order #${o.id}`;
+            const color = getStatusColor(o.status);
+            document.getElementById('vo-content').innerHTML = `
+                <p><strong>Date:</strong> ${o.date}</p>
+                <p><strong>Customer:</strong> ${o.customer}</p>
+                <p><strong>Status:</strong> <span style="padding:2px 6px; border-radius:4px; background:${color.bg}; color:${color.text}; font-weight:bold;">${o.status}</span></p>
+                <p><strong>Location/Address:</strong><br>${o.location || 'N/A'}</p>
+                <div style="background:#f9f9f9; padding:15px; border-radius:8px; margin:15px 0;">
+                    <strong>Items:</strong><br>
+                    <pre style="font-family:inherit; margin-top:5px; white-space:pre-wrap;">${o.items}</pre>
+                </div>
+                <h3 style="text-align:right; color:var(--primary);">Total: ₹${o.total}</h3>
+            `;
+            document.getElementById('view-order-modal').style.display = 'flex';
+        }
+
+        function deleteOrder(id) {
+            if (confirm("Delete this record?")) {
+                orders = orders.filter(x => x.id !== id);
+                renderOrders();
+            }
+        }
+
+        function showOrderModal() { document.getElementById('order-modal').style.display = 'flex'; }
+        function hideOrderModal() { document.getElementById('order-modal').style.display = 'none'; }
+
+        function saveOrder() {
+            const newO = {
+                id: Math.floor(1000 + Math.random() * 9000),
+                customer: document.getElementById('o-customer').value,
+                items: document.getElementById('o-items').value,
+                total: document.getElementById('o-total').value,
+                status: 'Pending',
+                date: new Date().toLocaleDateString()
+            };
+            orders.unshift(newO);
+            renderOrders();
+            hideOrderModal();
+        }
+
+        function showModal(id = null) {
+            document.getElementById('product-modal').style.display = 'flex';
+            if (!id) {
+                document.getElementById('modal-title').textContent = "Add Product";
+                document.getElementById('edit-id').value = "";
+                document.getElementById('p-name').value = "";
+                document.getElementById('p-price').value = "";
+                document.getElementById('p-unit').value = "";
+                document.getElementById('p-stock').value = "";
+                document.getElementById('p-instock').value = "true";
+                document.getElementById('p-img').value = "";
+                document.getElementById('p-img-upload').value = "";
+            }
+        }
+
+        function encodeImageFileAsURL(element) {
+            const file = element.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onloadend = function() {
+                document.getElementById('p-img').value = reader.result;
+            }
+            reader.readAsDataURL(file);
+        }
+
+        function hideModal() { document.getElementById('product-modal').style.display = 'none'; }
+
+        function saveProduct() {
+            const id = document.getElementById('edit-id').value;
+            const newP = {
+                id: id ? parseInt(id) : Date.now(),
+                name: document.getElementById('p-name').value,
+                price: document.getElementById('p-price').value,
+                unit: document.getElementById('p-unit').value,
+                stock: document.getElementById('p-stock').value,
+                inStock: document.getElementById('p-instock').value === 'true',
+                category: document.getElementById('p-cat').value,
+                image: document.getElementById('p-img').value || "https://via.placeholder.com/150"
+            };
+
+            if (id) {
+                const index = products.findIndex(x => x.id === parseInt(id));
+                products[index] = newP;
+            } else {
+                products.push(newP);
+            }
+
+            renderProducts();
+            hideModal();
+        }
+
+        function editProduct(id) {
+            const p = products.find(x => x.id === id);
+            showModal(id);
+            document.getElementById('modal-title').textContent = "Edit Product";
+            document.getElementById('edit-id').value = p.id;
+            document.getElementById('p-name').value = p.name;
+            document.getElementById('p-price').value = p.price;
+            document.getElementById('p-unit').value = p.unit;
+            document.getElementById('p-stock').value = p.stock || '';
+            document.getElementById('p-instock').value = p.inStock === false ? 'false' : 'true';
+            document.getElementById('p-cat').value = p.category;
+            document.getElementById('p-img').value = p.image;
+            document.getElementById('p-img-upload').value = "";
+        }
+
+        function deleteProduct(id) {
+            if (confirm("Are you sure?")) {
+                products = products.filter(x => x.id !== id);
+                renderProducts();
+            }
+        }
+
+        let banners = JSON.parse(localStorage.getItem('banners')) || [];
+        function renderBanners() {
+            const tbody = document.querySelector('#banner-table tbody');
+            if (!tbody) return;
+            tbody.innerHTML = banners.map(b => `
+                <tr>
+                    <td><img src="${b.image}" style="height:60px; max-width:200px; border-radius:8px; object-fit:cover;"></td>
+                    <td>${b.title || 'No Title'}</td>
+                    <td>
+                        <button onclick="editBanner(${b.id})" style="border:none; background:none; color:blue; cursor:pointer; margin-right:8px;"><i class="fas fa-edit"></i></button>
+                        <button onclick="deleteBanner(${b.id})" style="border:none; background:none; color:red; cursor:pointer;"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+            localStorage.setItem('banners', JSON.stringify(banners));
+        }
+
+        function showBannerModal(id = null) {
+            document.getElementById('banner-modal').style.display = 'flex';
+            if (!id) {
+                document.getElementById('banner-modal-title').textContent = "Add Banner";
+                document.getElementById('b-edit-id').value = "";
+                document.getElementById('b-title').value = "";
+                document.getElementById('b-img-data').value = "";
+                document.getElementById('b-img-upload').value = "";
+            }
+        }
+
+        function hideBannerModal() { document.getElementById('banner-modal').style.display = 'none'; }
+
+        function encodeBannerLogo(element) {
+            const file = element.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onloadend = function() {
+                document.getElementById('b-img-data').value = reader.result;
+            }
+            reader.readAsDataURL(file);
+        }
+
+        function saveBanner() {
+            const id = document.getElementById('b-edit-id').value;
+            const newB = {
+                id: id ? parseInt(id) : Date.now(),
+                title: document.getElementById('b-title').value,
+                image: document.getElementById('b-img-data').value || "https://via.placeholder.com/600x200"
+            };
+            if (id) {
+                const index = banners.findIndex(x => x.id === parseInt(id));
+                banners[index] = newB;
+            } else {
+                banners.push(newB);
+            }
+            renderBanners();
+            hideBannerModal();
+        }
+
+        function editBanner(id) {
+            const b = banners.find(x => x.id === id);
+            showBannerModal(id);
+            document.getElementById('banner-modal-title').textContent = "Edit Banner";
+            document.getElementById('b-edit-id').value = b.id;
+            document.getElementById('b-title').value = b.title;
+            document.getElementById('b-img-data').value = b.image;
+            document.getElementById('b-img-upload').value = "";
+        }
+
+        function deleteBanner(id) {
+            if (confirm("Delete this banner?")) {
+                banners = banners.filter(x => x.id !== id);
+                renderBanners();
+            }
+        }
+
+        function encodeSettingsLogo(element) {
+            const file = element.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onloadend = function() {
+                document.getElementById('s-logo-data').value = reader.result;
+                document.getElementById('s-logo-preview').src = reader.result;
+            }
+            reader.readAsDataURL(file);
+        }
+
+        function loadSettings() {
+            let config = JSON.parse(localStorage.getItem('siteConfig')) || { name: 'Farm2Home', whatsapp: '816 933 4905', slogan: 'शिवारातून थेट ताटात ...', logo: './farm2home-logo.png', delivery: '', address: '' };
+            document.getElementById('s-name').value = config.name || '';
+            document.getElementById('s-whatsapp').value = config.whatsapp || '';
+            document.getElementById('s-slogan').value = config.slogan || '';
+            document.getElementById('s-delivery').value = config.delivery || '';
+            document.getElementById('s-address').value = config.address || '';
+            if (config.logo) {
+                document.getElementById('s-logo-preview').src = config.logo;
+                document.getElementById('s-logo-data').value = config.logo;
+            }
+        }
+
+        function saveSettings() {
+            const config = {
+                name: document.getElementById('s-name').value,
+                whatsapp: document.getElementById('s-whatsapp').value,
+                slogan: document.getElementById('s-slogan').value,
+                delivery: document.getElementById('s-delivery').value,
+                address: document.getElementById('s-address').value,
+                logo: document.getElementById('s-logo-data').value || document.getElementById('s-logo-preview').src
+            };
+            localStorage.setItem('siteConfig', JSON.stringify(config));
+            alert('Settings Saved! The changes will reflect on the main website.');
+        }
+    </script>
+</body>
+</html>
+
+
+
